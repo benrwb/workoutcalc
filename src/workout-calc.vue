@@ -153,8 +153,7 @@
 
                 Week number<br />
                 <template v-if="wk.weekNumber != null">
-                    Wk <b>{{ wk.weekNumber }}</b>
-                    <span style="color: silver">.{{ wk.dayNumber }}</span>
+                    <b>W{{ wk.weekNumber }}</b><span style="color: silver">D{{ wk.dayNumber }}</span>
                 </template>
                 <template v-else>
                     Invalid date
