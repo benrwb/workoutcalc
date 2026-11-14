@@ -133,7 +133,7 @@ export function _newSetsFromGuide(guide: Guide|undefined, exerciseNumber: string
             warmupSets = preset.warmupSets;
         } else {
             // warmup sets not configured, fallback to default number:
-            let includeWarmup = (exerciseNumber == "1" || exerciseNumber == "1A" || exerciseName.endsWith("machine"));
+            let includeWarmup = (exerciseNumber == "1" || exerciseNumber == "1A" || exerciseName.includes("machine"));
             warmupSets = (includeWarmup) ? guide.warmUp.length : 0;
         }
         let workSets;

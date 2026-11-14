@@ -1368,7 +1368,7 @@ function _newSetsFromGuide(guide, exerciseNumber, exerciseName, isDeload, preset
         if (preset && preset.warmupSets != null) {
             warmupSets = preset.warmupSets;
         } else {
-            let includeWarmup = (exerciseNumber == "1" || exerciseNumber == "1A" || exerciseName.endsWith("machine"));
+            let includeWarmup = (exerciseNumber == "1" || exerciseNumber == "1A" || exerciseName.includes("machine"));
             warmupSets = (includeWarmup) ? guide.warmUp.length : 0;
         }
         let workSets;
@@ -1430,32 +1430,42 @@ app.component('prev-table', {
 +"                </tr>\n"
 +"            </thead>\n"
 +"            <tbody>\n"
-+"                <tr v-for=\"row in table\"\n"
-+"                    v-on:mousemove=\"showTooltip(row.idx, $event)\" v-on:mouseout=\"hideTooltip\"\n"
-+"                    v-bind:class=\"row.isDeload ? 'deload' : ''\">\n"
-+"                    <td :style=\"row.borderStyle\">\n"
-+"                        <template v-if=\"dateDisplayType % 3 == 0\">\n"
-+"                            {{ row.formattedDate.monthDay }}<span class=\"ordinal\">{{ row.formattedDate.ordinal }}</span>\n"
-+"                        </template>\n"
-+"                        <template v-else-if=\"dateDisplayType % 3 == 1\">\n"
-+"                            {{ row.weeksRounded }}w <span class=\"days\">{{ row.daysOffset }}d</span>\n"
-+"                        </template>\n"
-+"                        <template v-else-if=\"dateDisplayType % 3 == 2\">\n"
-+"                            {{ row.daysSinceLastWorked }}\n"
-+"                        </template>\n"
-+"                    </td>\n"
-+"                    <td :style=\"row.borderStyle\">{{ row.load }}</td>\n"
-+"                    <td :style=\"row.borderStyle\">\n"
-+"                        <span v-for=\"(rep, idx) in row.reps\"\n"
-+"                            v-bind:class=\"[\n"
-+"                                colourRir && rep.rir != null && 'rir',\n"
-+"                                colourRir && 'rir' + rep.rir + (colourRirBW ? 'bw' : ''),\n"
-+"                                rep.isDiffWeight ? 'diff-weight' : null\n"
-+"                            ]\"\n"
-+"                            >{{ rep.reps }}{{ idx != row.reps.length - 1 && (!colourRir || rep.rir == null) ? ', ' : ''}}</span>\n"
-+"                    </td>\n"
-+"                    <td :style=\"row.borderStyle\">{{ row.volume.toLocaleString() }}</td>\n"
-+"                </tr>\n"
++"                <template v-for=\"row in table\">\n"
++"                    <!-- Missed Weeks Spacer Row -->\n"
++"                    <tr v-if=\"row.isMissedWeeksSpacer\" class=\"missed-weeks\">\n"
++"                        <td colspan=\"4\">\n"
++"                            {{ row.missedWeeksCount }}-week gap\n"
++"                        </td>\n"
++"                    </tr>\n"
++"\n"
++"                    <!-- Standard Workout Row -->\n"
++"                    <tr v-else\n"
++"                        v-on:mousemove=\"showTooltip(row.idx, $event)\" v-on:mouseout=\"hideTooltip\"\n"
++"                        v-bind:class=\"row.isDeload ? 'deload' : ''\">\n"
++"                        <td>\n"
++"                            <template v-if=\"dateDisplayType % 3 == 0\">\n"
++"                                {{ row.formattedDate.monthDay }}<span class=\"ordinal\">{{ row.formattedDate.ordinal }}</span>\n"
++"                            </template>\n"
++"                            <template v-else-if=\"dateDisplayType % 3 == 1\">\n"
++"                                {{ row.weeksRounded }}w <span class=\"days\">{{ row.daysOffset }}d</span>\n"
++"                            </template>\n"
++"                            <template v-else-if=\"dateDisplayType % 3 == 2\">\n"
++"                                {{ row.daysSinceLastWorked }}\n"
++"                            </template>\n"
++"                        </td>\n"
++"                        <td>{{ row.load }}</td>\n"
++"                        <td>\n"
++"                            <span v-for=\"(rep, idx) in row.reps\"\n"
++"                                v-bind:class=\"[\n"
++"                                    colourRir && rep.rir != null && 'rir',\n"
++"                                    colourRir && 'rir' + rep.rir + (colourRirBW ? 'bw' : ''),\n"
++"                                    rep.isDiffWeight ? 'diff-weight' : null\n"
++"                                ]\"\n"
++"                                >{{ rep.reps }}{{ idx != row.reps.length - 1 && (!colourRir || rep.rir == null) ? ', ' : ''}}</span>\n"
++"                        </td>\n"
++"                        <td>{{ row.volume.toLocaleString() }}</td>\n"
++"                    </tr>\n"
++"                </template>\n"
 +"            </tbody>\n"
 +"        </table>\n"
 +"        <pre style=\"color: #bbb\">\n"
@@ -1514,29 +1524,44 @@ app.component('prev-table', {
                     weeksRounded: weeksRounded,
                     daysOffset: daysOffset,
                     daysSinceLastWorked: null, // set below
-                    borderStyle: {}, // set below
                     load: modeWeight,
                     reps: workSets.map(z => ({ 
                         reps: z.reps, 
                         isDiffWeight: z.weight != modeWeight, 
                         rir: z.rir })),
                     volume: volume,
-                    isDeload: exercise.guideType == 'Deload' || workSets.length == 2 || exercise.etag == "DL"
-                })
+                    isDeload: exercise.guideType == 'Deload' || exercise.etag == "DL",
+                });
             });
+            if (data.length > 10) {
+                data.pop(); // remove extra item (see `numberDone` note above)
+            }
             let prevDate = "";
+            let expandedData = [];
             for (let i = data.length - 1; i >= 0; i--) {
                 if (prevDate) {
                     let date1 = moment(data[i].date).startOf("day");
                     let date2 = moment(prevDate).startOf("day");
-                    data[i].daysSinceLastWorked = date1.diff(date2, "days");
-                    data[i].borderStyle = { 'border-bottom-width': Math.round(data[i].daysSinceLastWorked / 3.5) + 'px' };
+                    let diffDays = date1.diff(date2, "days");
+                    data[i].daysSinceLastWorked = diffDays;
+                    if (diffDays >= 11) {
+                        let missedWeeks = Math.round(diffDays / 7) - 1;
+                        if (missedWeeks > 0) {
+                            expandedData.push({
+                                isMissedWeeksSpacer: true,
+                                missedWeeksCount: missedWeeks
+                            });
+                        }
+                    }
                 }
                 prevDate = data[i].date;
+                expandedData.push(data[i]);
             }
-            if (data.length > 10)
-                data.pop(); // remove extra item (see `numberDone` note above)
-            return data;
+            expandedData.reverse();
+            if (expandedData.length > 0 && expandedData[expandedData.length - 1].isMissedWeeksSpacer) {
+                expandedData.pop();
+            }
+            return expandedData;
         });
         function showTooltip(recentWorkoutIdx, e) {
             context.emit("show-tooltip", recentWorkoutIdx, e);
@@ -1550,8 +1575,10 @@ app.component('prev-table', {
         const daysSinceLastWorked = computed(() => {
             if (table.value.length == 0)
                 return 0;
-            let firstRow = table.value[0];
-            let exercise = props.recentWorkouts[firstRow.idx];
+            let firstWorkoutRow = table.value.find(row => !row.isMissedWeeksSpacer);
+            if (!firstWorkoutRow)
+                return 0;
+            let exercise = props.recentWorkouts[firstWorkoutRow.idx];
             let date1 = moment().startOf("day"); // today's date
             let date2 = moment(exercise.date).startOf("day");
             return date1.diff(date2, "days");
@@ -1607,7 +1634,11 @@ app.component('prev-table', {
         color: silver;
         font-size: 70%; 
     }
-
+    .prev-table tr.missed-weeks {
+        background-color: #f2f2f2;
+        color: #777;
+        font-style: italic;
+    }
     span.rir {
         display: inline-block;
         min-width: 21px;
@@ -3491,7 +3522,7 @@ app.component('workout-calc', {
 +"\n"
 +"                Week number<br />\n"
 +"                <template v-if=\"wk.weekNumber != null\">\n"
-+"                    <b>W{{ wk.weekNumber }}</b><span style=\"color: silver\">D{{ wk.dayNumber }}</span>\n"
++"                    <b>W{{ wk.weekNumber }}</b><span style=\"color: silver\">.D{{ wk.dayNumber }}</span>\n"
 +"                </template>\n"
 +"                <template v-else>\n"
 +"                    Invalid date\n"

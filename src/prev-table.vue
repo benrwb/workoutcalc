@@ -41,7 +41,11 @@
         color: silver;
         font-size: 70%; 
     }
-
+    .prev-table tr.missed-weeks {
+        background-color: #f2f2f2;
+        color: #777;
+        font-style: italic;
+    }
     span.rir {
         display: inline-block;
         min-width: 21px;
@@ -161,32 +165,42 @@
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="row in table"
-                    v-on:mousemove="showTooltip(row.idx, $event)" v-on:mouseout="hideTooltip"
-                    v-bind:class="row.isDeload ? 'deload' : ''">
-                    <td :style="row.borderStyle">
-                        <template v-if="dateDisplayType % 3 == 0">
-                            {{ row.formattedDate.monthDay }}<span class="ordinal">{{ row.formattedDate.ordinal }}</span>
-                        </template>
-                        <template v-else-if="dateDisplayType % 3 == 1">
-                            {{ row.weeksRounded }}w <span class="days">{{ row.daysOffset }}d</span>
-                        </template>
-                        <template v-else-if="dateDisplayType % 3 == 2">
-                            {{ row.daysSinceLastWorked }}
-                        </template>
-                    </td>
-                    <td :style="row.borderStyle">{{ row.load }}</td>
-                    <td :style="row.borderStyle">
-                        <span v-for="(rep, idx) in row.reps"
-                            v-bind:class="[
-                                colourRir && rep.rir != null && 'rir',
-                                colourRir && 'rir' + rep.rir + (colourRirBW ? 'bw' : ''),
-                                rep.isDiffWeight ? 'diff-weight' : null
-                            ]"
-                            >{{ rep.reps }}{{ idx != row.reps.length - 1 && (!colourRir || rep.rir == null) ? ', ' : ''}}</span>
-                    </td>
-                    <td :style="row.borderStyle">{{ row.volume.toLocaleString() }}</td>
-                </tr>
+                <template v-for="row in table">
+                    <!-- Missed Weeks Spacer Row -->
+                    <tr v-if="row.isMissedWeeksSpacer" class="missed-weeks">
+                        <td colspan="4">
+                            {{ row.missedWeeksCount }}-week gap
+                        </td>
+                    </tr>
+
+                    <!-- Standard Workout Row -->
+                    <tr v-else
+                        v-on:mousemove="showTooltip(row.idx, $event)" v-on:mouseout="hideTooltip"
+                        v-bind:class="row.isDeload ? 'deload' : ''">
+                        <td>
+                            <template v-if="dateDisplayType % 3 == 0">
+                                {{ row.formattedDate.monthDay }}<span class="ordinal">{{ row.formattedDate.ordinal }}</span>
+                            </template>
+                            <template v-else-if="dateDisplayType % 3 == 1">
+                                {{ row.weeksRounded }}w <span class="days">{{ row.daysOffset }}d</span>
+                            </template>
+                            <template v-else-if="dateDisplayType % 3 == 2">
+                                {{ row.daysSinceLastWorked }}
+                            </template>
+                        </td>
+                        <td>{{ row.load }}</td>
+                        <td>
+                            <span v-for="(rep, idx) in row.reps"
+                                v-bind:class="[
+                                    colourRir && rep.rir != null && 'rir',
+                                    colourRir && 'rir' + rep.rir + (colourRirBW ? 'bw' : ''),
+                                    rep.isDiffWeight ? 'diff-weight' : null
+                                ]"
+                                >{{ rep.reps }}{{ idx != row.reps.length - 1 && (!colourRir || rep.rir == null) ? ', ' : ''}}</span>
+                        </td>
+                        <td>{{ row.volume.toLocaleString() }}</td>
+                    </tr>
+                </template>
             </tbody>
         </table>
         <pre style="color: #bbb">
@@ -218,10 +232,10 @@ Week 5: 18 x 15,14,14
 
 <script lang="ts">
 import { defineComponent, PropType, computed, ref } from 'vue';
-import { PrevTableRow, RecentWorkout } from "./types/app";
+import { PrevTableRow, WorkoutRow, RecentWorkout } from "./types/app";
 import { _calculateTotalVolume, _volumeForSet, _formatDate } from "./supportFunctions";
 import { _getMostFrequentNumber } from "./headline";
-import * as moment from "moment";
+import moment from "moment";
 
 export default defineComponent({
     props: {
@@ -235,7 +249,7 @@ export default defineComponent({
 
         const table = computed(() => {
             let numberDone = 0;
-            let data = [] as PrevTableRow[];
+            let data = [] as WorkoutRow[];
             props.recentWorkouts.forEach(function (exercise, exerciseIdx) {
                 if (exercise.name == "DELETE") return;
                 if (exercise.name != props.currentExerciseName) return;
@@ -276,36 +290,58 @@ export default defineComponent({
                     weeksRounded: weeksRounded,
                     daysOffset: daysOffset,
                     daysSinceLastWorked: null, // set below
-                    borderStyle: {}, // set below
                     load: modeWeight,
                     reps: workSets.map(z => ({ 
                         reps: z.reps, 
                         isDiffWeight: z.weight != modeWeight, 
                         rir: z.rir })),
                     volume: volume,
-                    isDeload: exercise.guideType == 'Deload' || workSets.length == 2 || exercise.etag == "DL"
-                })
+                    isDeload: exercise.guideType == 'Deload' || exercise.etag == "DL",
+                });
             });
 
-            // BEGIN add `daysSinceLastWorked` (gap) and `borderStyle`.
-            // (this is done outside the main loop above
-            //  because the list needs to be traversed in *reverse* order)
+            // Drop the 11th workout item now that its gap has been calculated
+            if (data.length > 10) {
+                data.pop(); // remove extra item (see `numberDone` note above)
+            }
+
+            // Calculate `daysSinceLastWorked` (gap) and insert spacer rows
+            // This builds a new list called `expandedData`
             let prevDate = "";
+            let expandedData = [] as PrevTableRow[];
+
             for (let i = data.length - 1; i >= 0; i--) {
                 if (prevDate) {
                     let date1 = moment(data[i].date).startOf("day");
                     let date2 = moment(prevDate).startOf("day");
-                    data[i].daysSinceLastWorked = date1.diff(date2, "days");
-                    data[i].borderStyle = { 'border-bottom-width': Math.round(data[i].daysSinceLastWorked / 3.5) + 'px' };
+                    let diffDays = date1.diff(date2, "days");
+                    data[i].daysSinceLastWorked = diffDays;
+
+                    // If gap is greater than ~10-11 days, consider it a missed week or more
+                    // (Roughly 1.5+ weeks, or customize threshold to your liking e.g. > 10)
+                    if (diffDays >= 11) {
+                        let missedWeeks = Math.round(diffDays / 7) - 1;
+                        if (missedWeeks > 0) {
+                            expandedData.push({
+                                isMissedWeeksSpacer: true,
+                                missedWeeksCount: missedWeeks
+                            });
+                        }
+                    }
                 }
                 prevDate = data[i].date;
+                expandedData.push(data[i]);
             }
-            // END gap
 
-            if (data.length > 10)
-                data.pop(); // remove extra item (see `numberDone` note above)
+            // Since we traversed backwards to insert properly, reverse back to chronological order
+            expandedData.reverse();
 
-            return data;
+            // If a gap row ended up stranded at the very bottom, remove it
+            if (expandedData.length > 0 && expandedData[expandedData.length - 1].isMissedWeeksSpacer) {
+                expandedData.pop();
+            }
+
+            return expandedData;
         });
 
         function showTooltip(recentWorkoutIdx: number, e: MouseEvent) {
@@ -324,8 +360,13 @@ export default defineComponent({
         const daysSinceLastWorked = computed(() => {
             if (table.value.length == 0)
                 return 0;
-            let firstRow = table.value[0];
-            let exercise = props.recentWorkouts[firstRow.idx];
+            
+            // Find the first row that is a workout row (not a spacer)
+            let firstWorkoutRow = table.value.find(row => !row.isMissedWeeksSpacer);
+            if (!firstWorkoutRow)
+                return 0;
+
+            let exercise = props.recentWorkouts[firstWorkoutRow.idx];
             let date1 = moment().startOf("day"); // today's date
             let date2 = moment(exercise.date).startOf("day");
             return date1.diff(date2, "days");

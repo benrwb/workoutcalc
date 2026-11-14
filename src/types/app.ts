@@ -145,21 +145,33 @@ export interface PrevTableRepItem {
     rir: number;
     isDiffWeight: boolean;
 }
-export interface PrevTableRow {
+export interface WorkoutRow {
+    isMissedWeeksSpacer?: false;
     idx: number;
     date: string; // date in ISO format
     formattedDate: {
         monthDay: string; // just month and day
         ordinal: string; // shown in a smaller font size
-    },
+    };
     load: number;
     reps: PrevTableRepItem[];
     volume: number;
     isDeload: boolean;
     weeksRounded: number;
     daysOffset: number;
-    daysSinceLastWorked: number;
-    borderStyle: object;
+    daysSinceLastWorked: number | null;
 }
+
+export interface MissedWeeksRow {
+    isMissedWeeksSpacer: true; // Discriminant property
+    missedWeeksCount: number;
+}
+
+// Union type: a PrevTableRow can be either a workout or a spacer
+export type PrevTableRow = WorkoutRow | MissedWeeksRow;
+
+
+
+
 
 export type IncrementType = 10 | 15 | 'combo'; // used by <lbs-to-kg>
