@@ -153,7 +153,8 @@ app.component('exercise-container', {
 +"                <!-- Guide -->\n"
 +"                <span>\n"
 +"                    <label class=\"guide-label\">Guide:&nbsp;</label>\n"
-+"                    <select v-model=\"exercise.guideType\">\n"
++"                    <select v-model=\"exercise.guideType\"\n"
++"                            style=\"max-width: 100px\">\n"
 +"                            <option v-for=\"guide in guides\"\n"
 +"                                    v-bind:key=\"guide.name\"\n"
 +"                                    v-bind:value=\"guide.name\"\n"
@@ -206,6 +207,12 @@ app.component('exercise-container', {
 +"                <input type=\"text\" class=\"goal-input\" v-model=\"exercise.goal\" />\n"
 +"            </div>\n"
 +"        </div><!-- /headerHighlightClass -->\n"
++"\n"
++"        <div v-if=\"rirGuidance\"\n"
++"            class=\"lastweekscomment-container\">\n"
++"            <span class=\"lastweekscomment-label\">🎯 RIR guide:</span>\n"
++"            <div class=\"lastweekscomment tip\">{{ rirGuidance.message }}</div>\n"
++"        </div>\n"
 +"\n"
 +"        <div v-if=\"exercise.preset?.tip\"\n"
 +"             class=\"lastweekscomment-container\">\n"
@@ -262,6 +269,7 @@ app.component('exercise-container', {
 +"                        v-on:reps-entered=\"setRestTimeCurrentSet(setIdx + 1)\"\n"
 +"                        v-bind:goal-work-set-reps=\"goalWorkSetReps\"\n"
 +"                        v-bind:goal-work-set-weight=\"referenceWeightForGridRow\"\n"
++"                        v-bind:goal-target-rir=\"goalTargetRir || rirGuidance?.targetRir?.toString() || ''\"\n"
 +"                        @delete-set=\"deleteSet($event)\"\n"
 +"                        >\n"
 +"                   <!-- v-bind:reference-weight=\"referenceWeightForGridRow\" -->\n"
@@ -283,7 +291,7 @@ app.component('exercise-container', {
 +"                                <span style=\"font-size: 12.5px\">Next: </span>\n"
 +"                                <input type=\"text\" v-model=\"exercise.next\" \n"
 +"                                       class=\"next-box\" style=\"font-size: smaller\"\n"
-+"                                       placeholder=\"weight x reps\" />\n"
++"                                       placeholder=\"weight x reps or @ RIR\" />\n"
 +"                                <!-- <button v-if=\"!exercise.next\"\n"
 +"                                        @click=\"guessNext\">Guess</button> -->\n"
 +"                            </span>\n"
@@ -367,13 +375,53 @@ app.component('exercise-container', {
                     return null;
                 }
             });
-            const goalNumbers = computed(() => {
-               if (!props.exercise.goal) return [];
-               const match = props.exercise.goal.match(/([\d.]+)\s*x\s*(\d+)/i);
-               if (match) {
-                   return [parseFloat(match[1]), parseInt(match[2], 10)];
-               }
-               return [];
+            const parsedGoal = computed(() => {
+                const raw = (props.exercise.goal || "").trim();
+                if (!raw) {
+                    return { 
+                        weight: undefined, // as number | undefined, 
+                        reps: 0, 
+                        rir: "" 
+                    };
+                }
+                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?)\s*RIR\b/i);
+                if (rirMatch) {
+                    const weightVal = parseFloat(rirMatch[1].trim());
+                    return {
+                        weight: Number.isNaN(weightVal) ? undefined : weightVal,
+                        reps: 0,
+                        rir: rirMatch[2].replace(/\s+/g, "")
+                    };
+                }
+                const repMatch = raw.match(/^(.*?)\s*x\s*(\d+)/i);
+                if (repMatch) {
+                    const weightVal = parseFloat(repMatch[1].trim());
+                    return {
+                        weight: Number.isNaN(weightVal) ? undefined : weightVal,
+                        reps: parseInt(repMatch[2], 10),
+                        rir: ""
+                    };
+                }
+                const weightOnly = parseFloat(raw);
+                return {
+                    weight: Number.isNaN(weightOnly) ? undefined : weightOnly,
+                    reps: 0,
+                    rir: ""
+                };
+            });
+            const goalWorkSetReps = computed(() => parsedGoal.value.reps);
+            const goalTargetRir = computed(() => parsedGoal.value.rir);
+            const referenceWeightForGridRow = computed(() => {
+                if (currentExerciseGuide.value.weightType == "1RM") {
+                    return props.exercise.ref1RM;
+                }
+                else if (currentExerciseGuide.value.weightType == "WORK") {
+                    if (parsedGoal.value.weight !== undefined) {
+                        return parsedGoal.value.weight;
+                    } else {
+                        return roundedWorkWeight.value;
+                    }
+                }
             });
             function addSet() {
                     props.exercise.sets.push(_newSet("WK"));
@@ -487,28 +535,6 @@ app.component('exercise-container', {
                 let rounded = _roundGuideWeight(unrounded, props.exercise.name); // rounded to nearest 2 or 2.5
                 return rounded;
             }
-            const referenceWeightForGridRow = computed(() => {
-                if (currentExerciseGuide.value.weightType == "1RM") {
-                    return props.exercise.ref1RM;
-                }
-                else if (currentExerciseGuide.value.weightType == "WORK") {
-                    if (props.exercise.goal) {
-                        let xpos = props.exercise.goal.indexOf("x");
-                        let strWeight = (xpos == -1)
-                            ? props.exercise.goal.trim() // just weight
-                            : props.exercise.goal.substring(0, xpos).trim(); // weight and reps, remove reps
-                        return Number(strWeight); // grid-row `referenceWeight` prop is of type Number
-                    } else {
-                        return roundedWorkWeight.value;
-                    }
-                }
-            });
-            const goalWorkSetReps = computed(() => {
-                if (goalNumbers.value.length == 2)
-                    return goalNumbers.value[1];
-                else
-                    return 0;
-            });
             const guideParts = _useGuideParts(toRef(() => props.exercise.guideType));
             watch(() => props.exercise.sets, () => {
                 if (props.exercise.number == "A" 
@@ -532,13 +558,21 @@ app.component('exercise-container', {
                 let filtered = objectAsArray.filter(([key, value]) => !value.hidden);
                 return Object.fromEntries(filtered);
             });
+            const rirGuidance = computed(() => {
+                return _getRirGuidance(
+                    props.exercise.guideType,
+                    props.weekNumber,
+                    props.exercise.etag == "DL"
+                );
+            });
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
                 restTimers, setRestTimeCurrentSet, /*guessWeight,*/ unroundedWorkWeight, roundedWorkWeight,
                 showNotes, referenceWeightForGridRow, /*showRI*/ 
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
-                tagListExceptHidden
+                tagListExceptHidden,
+                goalTargetRir, rirGuidance
             };
         }
     });
@@ -754,8 +788,12 @@ app.component('grid-row', {
 +"            class=\"border\"\n"
 +"            :style=\"{ 'background-color': set.type == 'WU' || !guideParts.hasProgression ? '#eee' : set.rir == -1 ? 'red' : '' }\">\n"
 +"            <template v-if=\"!readOnly\">\n"
-+"                <select class=\"rir-select\" v-model=\"set.rir\">\n"
-+"                    <option></option>\n"
++"                <select class=\"rir-select\" \n"
++"                        :class=\"{ 'placeholder-shown': set.rir === undefined || set.rir === null }\"\n"
++"                        v-model=\"set.rir\">\n"
++"                    <option :value=\"undefined\" disabled hidden>\n"
++"                        {{ set.type == 'WK' ? goalTargetRir : '' }}\n"
++"                    </option>\n"
 +"                    <option v-bind:value=\"-1\">-1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Failed to meet goal</option>\n"
 +"                    <option v-bind:value=\"0\">&nbsp;0&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Couldn't do any more (AMRAP)</option>\n"
 +"                    <option v-bind:value=\"1\">&nbsp;1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Could do 1 more</option>\n"
@@ -835,7 +873,8 @@ app.component('grid-row', {
         "restTimer": Number,
         "hideRirColumn": Boolean,
         "goalWorkSetReps": Number,
-        "goalWorkSetWeight": Number
+        "goalWorkSetWeight": Number,
+        "goalTargetRir": String
     },
     setup: function (props, context) {
         const guideWeightPlaceholder = computed(() => {
@@ -971,6 +1010,14 @@ app.component('grid-row', {
         color: crimson !important;
         /* outline: solid 2px crimson; */
         box-shadow: inset 0px 0px 0px 2px crimson;
+    }
+
+    .rir-select.placeholder-shown {
+        color: pink; /* or whatever exact shade your other placeholders use */
+    }
+
+    .rir-select option {
+        color: black;
     }`;
                     document.head.appendChild(componentStyles);
                 }
@@ -997,6 +1044,16 @@ function _getGuides() {
     guides.push({ name: "Wave 10-12", category: "MEDIUM", weightType: "WORK", warmUp: [], workSets: [1,1,1] });
     guides.push({ name: "12-15", category: "HIGH", weightType: "WORK", warmUp: [], workSets: [1,1,1] }); // added Jan'26 for bodyweight exercises that don't have "progression"
     guides.push({ name: "12-20", category: "HIGH", weightType: "WORK", warmUp: [], workSets: [1,1,1] }); // added Jan'26 for bodyweight exercises that don't have "progression"
+    function addRirGuides(namePrefix, cat) {
+        guides.push({ name: namePrefix + " A", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+        guides.push({ name: namePrefix + " B", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+        guides.push({ name: namePrefix + " C", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+    }
+    addRirGuides("RIR 6-10", "LOW");
+    addRirGuides("RIR 8-12", "MEDIUM");
+    addRirGuides("RIR 8-15", "MEDIUM");
+    addRirGuides("RIR 10-15", "HIGH");
+    addRirGuides("RIR 12-20", "HIGH");
     return guides;
 }
 function _getGuidePercentages (exerciseNumber, guide) {
@@ -1027,6 +1084,40 @@ function _useGuideParts(guideType) {
             hasProgression: false
         }
     });
+}
+function _getRirGuidance(guideName, weekNumber, isDeloadFlag) {
+    if (!guideName || (!weekNumber && !isDeloadFlag)) {
+        return null;
+    }
+    if (weekNumber !== undefined && (weekNumber < 1 || weekNumber > 8)) {
+        return null;
+    }
+    const category = guideName.trim().slice(-1).toUpperCase();
+    const schemes/*: Record<string, (number | string)[]>*/ = {
+        A: [4, "3-4", 3, 3, "2-3", "2-3", 2, "5+"],
+        B: [4, 3, 3, "2-3", 2, 2, "1-2", "5+"],
+        C: [4, 3, "2-3", 2, 2, "1-2", "0-1", "5+"]
+    };
+    const labels/*: Record<string, string>*/ = {
+        A: "Heavy free-weight compounds",
+        B: "Supported compounds",
+        C: "Isolation"
+    };
+    const rirScheme = schemes[category];
+    if (!rirScheme) return null;
+    const isDeload = isDeloadFlag || weekNumber === 8;
+    const targetRir = isDeload ? "5+" : rirScheme[(weekNumber ?? 1) - 1];
+    const rirText = typeof targetRir === "number"
+        ? `${targetRir}`
+        : targetRir.replace("-", "–");
+    const weekLabel = weekNumber ? `Week ${weekNumber}` : "Deload";
+    return {
+        targetRir,
+        message: isDeload
+            ? `${weekLabel} (Deload): Aim for 5+ RIR`
+            : `${weekLabel} (${labels[category]}): Aim for ${rirText} RIR`,
+        ...(isDeload && { isDeload: true })
+    };
 }
 
 /**
@@ -1293,15 +1384,19 @@ app.component('number-input', {
                 }
 /**
  * Parses the raw exercise number field into the base identifier, optional warm-up sets, and optional work sets.
- * Handles formats such as "1A", "1A:5", "1A^3", "1A:5^3", or "1A : 5 ^ 3".
+ * Uses '/' as separator:
+ *   - "1A 3/"  -> warmupSets = 3, workSets = undefined
+ *   - "1A /2"  -> warmupSets = undefined, workSets = 2
+ *   - "1A 3/2" -> warmupSets = 3, workSets = 2
+ *   - "1A"     -> warmupSets = undefined, workSets = undefined
  */
 function parseExerciseNumber(rawField) {
     const trimmed = rawField.trim();
-    const match = trimmed.match(/^([^\^:]+)(?:\s*:\s*(\d+))?(?:\s*\^\s*(\d+))?$/);
-    if (!match) {
+    const match = trimmed.match(/^(.*?)(?:\s+(\d*)\/(\d*))?$/);
+    if (!match || !trimmed.includes("/")) {
         return [trimmed, undefined, undefined];
     }
-    const exerciseNumber = match[1].trim();
+    const exerciseNumber = (match[1] || "").trim();
     const warmupSets = match[2] ? parseInt(match[2], 10) : undefined;
     const workSets = match[3] ? parseInt(match[3], 10) : undefined;
     return [exerciseNumber, warmupSets, workSets];
@@ -1341,6 +1436,9 @@ function _applyPreset(preset, weekNumber, guides, recentWorkouts) {
         guideName = guideName.replace(/^D/, "Double ");
         guideName = guideName.replace(/^W/, "Wave ");
         guideName = guideName.replace(/^L/, "Linear "); // not currently used but might be in future
+        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
+            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
+        }
         let isDeload = false;
         let previous = getPrevious_IfWasRecent(recentWorkouts, preset.name);
         if (previous?.next?.includes("Deload") || previous?.etag == "DN") { // DN = Deload next week
@@ -3193,6 +3291,8 @@ app.component('week-table', {
 +"        </tbody>\n"
 +"    </table>\n"
 +"\n"
++"<button @click=\"maxColumnsToShow++\"\" :disabled=\"!moreAvailable\">Show more</button>\n"
++"<button @click=\"maxColumnsToShow--\"\" :disabled=\"maxColumnsToShow <= 6\">Show less</button>\n"
 +"\n"
 +"\n"
 +"</div>\n",
@@ -3222,8 +3322,11 @@ app.component('week-table', {
             return 0;
         }
         const sortedDatasetValues = ref([]);
+        const maxColumnsToShow = ref(6);
+        const moreAvailable = ref(false);
         const table = computed(() => {
             const allValues = []; // Local array to collect values during this evaluation
+            moreAvailable.value = false;
             function getHeadline(exerciseIdx) {
                 let exercise = props.recentWorkouts[exerciseIdx];
                 let [headlineReps,repsDisplayString,headlineNumSets,headlineWeight] = _getHeadline(exercise);
@@ -3265,11 +3368,11 @@ app.component('week-table', {
             props.recentWorkouts.forEach(function (exercise, exerciseIdx) {
                 if (exercise.name == "DELETE") return;
                 if (exercise.name != props.currentExerciseName) return;
-                if (exerciseIdx > 1000) return; // stop condition #1: over 1000 exercises scanned
                 let { weekNumber } = _getWeekNumber(exercise.blockStart, exercise.date);
                 if (weekNumber) {
                     if (columnHeadings.indexOf(exercise.blockStart) == -1) { // column does not exist
-                        if (columnHeadings.length == 6) {
+                        if (columnHeadings.length == maxColumnsToShow.value) {
+                            moreAvailable.value = true;
                             return; // stop condition #2: don't add more than 6 columns to the table
                         }
                         columnHeadings.push(exercise.blockStart); // add new column
@@ -3332,7 +3435,8 @@ app.component('week-table', {
                 : colValue;
         }
         return { valueToDisplay, colourCoding, table, getHeatmapStyle,
-            showTooltip, hideTooltip, formatValue };
+            showTooltip, hideTooltip, formatValue, 
+            maxColumnsToShow, moreAvailable };
     }
 });
                 {   // this is wrapped in a block because there might be more than 

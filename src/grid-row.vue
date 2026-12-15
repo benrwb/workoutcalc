@@ -45,6 +45,14 @@
         /* outline: solid 2px crimson; */
         box-shadow: inset 0px 0px 0px 2px crimson;
     }
+
+    .rir-select.placeholder-shown {
+        color: pink; /* or whatever exact shade your other placeholders use */
+    }
+
+    .rir-select option {
+        color: black;
+    }
 </style>
 
 <template>
@@ -102,8 +110,12 @@
             class="border"
             :style="{ 'background-color': set.type == 'WU' || !guideParts.hasProgression ? '#eee' : set.rir == -1 ? 'red' : '' }">
             <template v-if="!readOnly">
-                <select class="rir-select" v-model="set.rir">
-                    <option></option>
+                <select class="rir-select" 
+                        :class="{ 'placeholder-shown': set.rir === undefined || set.rir === null }"
+                        v-model="set.rir">
+                    <option :value="undefined" disabled hidden>
+                        {{ set.type == 'WK' ? goalTargetRir : '' }}
+                    </option>
                     <option v-bind:value="-1">-1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Failed to meet goal</option>
                     <option v-bind:value="0">&nbsp;0&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Couldn't do any more (AMRAP)</option>
                     <option v-bind:value="1">&nbsp;1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Could do 1 more</option>
@@ -203,7 +215,8 @@ export default defineComponent({
         //"showRI": Boolean // whether to show %RI when hovering over the Est1RM column
         "hideRirColumn": Boolean,
         "goalWorkSetReps": Number,
-        "goalWorkSetWeight": Number
+        "goalWorkSetWeight": Number,
+        "goalTargetRir": String
     },
     setup: function (props, context) {
 

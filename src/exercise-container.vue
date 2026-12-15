@@ -150,7 +150,8 @@
                 <!-- Guide -->
                 <span>
                     <label class="guide-label">Guide:&nbsp;</label>
-                    <select v-model="exercise.guideType">
+                    <select v-model="exercise.guideType"
+                            style="max-width: 100px">
                             <option v-for="guide in guides"
                                     v-bind:key="guide.name"
                                     v-bind:value="guide.name"
@@ -203,6 +204,12 @@
                 <input type="text" class="goal-input" v-model="exercise.goal" />
             </div>
         </div><!-- /headerHighlightClass -->
+
+        <div v-if="rirGuidance"
+            class="lastweekscomment-container">
+            <span class="lastweekscomment-label">🎯 RIR guide:</span>
+            <div class="lastweekscomment tip">{{ rirGuidance.message }}</div>
+        </div>
 
         <div v-if="exercise.preset?.tip"
              class="lastweekscomment-container">
@@ -259,6 +266,7 @@
                         v-on:reps-entered="setRestTimeCurrentSet(setIdx + 1)"
                         v-bind:goal-work-set-reps="goalWorkSetReps"
                         v-bind:goal-work-set-weight="referenceWeightForGridRow"
+                        v-bind:goal-target-rir="goalTargetRir || rirGuidance?.targetRir?.toString() || ''"
                         @delete-set="deleteSet($event)"
                         >
                    <!-- v-bind:reference-weight="referenceWeightForGridRow" -->
@@ -280,7 +288,7 @@
                                 <span style="font-size: 12.5px">Next: </span>
                                 <input type="text" v-model="exercise.next" 
                                        class="next-box" style="font-size: smaller"
-                                       placeholder="weight x reps" />
+                                       placeholder="weight x reps or @ RIR" />
                                 <!-- <button v-if="!exercise.next"
                                         @click="guessNext">Guess</button> -->
                             </span>
@@ -340,7 +348,7 @@
     import { _getHeadline } from "./headline";
     import { _newSet, _volumeForSet, _calculateMax1RM, _oneRmToRepsWeight, _roundGuideWeight, _calculateAvg1RM, _arrayAverage, _getIncrement } from './supportFunctions'
     import { globalState } from "./globalState";
-    import { _useGuideParts } from "./guide";
+    import { _useGuideParts, _getRirGuidance } from "./guide";
     import { _newSetsFromGuide, getPrevious_IfWasRecent } from "./presets";
 
     export default defineComponent({
@@ -388,22 +396,69 @@
             // WORK IN PROGRESS //    }
             // WORK IN PROGRESS //}
             // See also presets.ts / extractGoalFromPreviousComment
-            const goalNumbers = computed(() => {
-               // extract goal weight and reps from last week's comment
-               // comment must be in the format "next: weight x reps (optional comment)"
-               //if (!lastWeeksComment.value) return [];
-               if (!props.exercise.goal) return [];
-               const match = props.exercise.goal.match(/([\d.]+)\s*x\s*(\d+)/i);
-               //const match = lastWeeksComment.value.match(/next:\s*([\d.]+)\s*x\s*(\d+)/i);
-               // /next:\s* — Matches "next:" (case-insensitive due to /i flag) with optional whitespace.
-               // ([\d.]+) — Captures the first number (integer or decimal).
-               // \s*x\s* — Matches "x" with optional spaces around it.
-               // (\d+) — Captures the second number (only integers).
-               if (match) {
-                   return [parseFloat(match[1]), parseInt(match[2], 10)];
-               }
-               return [];
+            const parsedGoal = computed(() => {
+                const raw = (props.exercise.goal || "").trim();
+                if (!raw) {
+                    return { 
+                        weight: undefined, // as number | undefined, 
+                        reps: 0, 
+                        rir: "" 
+                    };
+                }
+
+                // Check for RIR goal first, e.g. "30 @ 3 RIR" or "30 @ 2-3 RIR"
+                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?)\s*RIR\b/i);
+                if (rirMatch) {
+                    const weightVal = parseFloat(rirMatch[1].trim());
+                    return {
+                        weight: Number.isNaN(weightVal) ? undefined : weightVal,
+                        reps: 0,
+                        rir: rirMatch[2].replace(/\s+/g, "")
+                    };
+                }
+
+                // Otherwise check for rep goal, e.g. "30 x 10"
+                const repMatch = raw.match(/^(.*?)\s*x\s*(\d+)/i);
+                if (repMatch) {
+                    const weightVal = parseFloat(repMatch[1].trim());
+                    return {
+                        weight: Number.isNaN(weightVal) ? undefined : weightVal,
+                        reps: parseInt(repMatch[2], 10),
+                        rir: ""
+                    };
+                }
+
+                // Fallback: just a weight number, e.g. "30"
+                const weightOnly = parseFloat(raw);
+                return {
+                    weight: Number.isNaN(weightOnly) ? undefined : weightOnly,
+                    reps: 0,
+                    rir: ""
+                };
             });
+
+            const goalWorkSetReps = computed(() => parsedGoal.value.reps);
+            const goalTargetRir = computed(() => parsedGoal.value.rir);
+
+            const referenceWeightForGridRow = computed(() => {
+                // This depends on the guide type:
+                // * For "1RM" guide type, this is the 1RM, and <grid-row> calculates
+                //   the guide weight as a percentage of this (e.g. 60% for 12-15 reps).
+                // * For the "WORK" guide type, this is the weight used
+                //   for the work sets. (So work sets will be 100% of this).
+                if (currentExerciseGuide.value.weightType == "1RM") {
+                    return props.exercise.ref1RM;
+                }
+                else if (currentExerciseGuide.value.weightType == "WORK") {
+                    if (parsedGoal.value.weight !== undefined) {
+                        return parsedGoal.value.weight;
+                    } else {
+                        // Old "enter work weight" box
+                        return roundedWorkWeight.value;
+                    }
+                }
+            });
+
 
             // See also presets.ts / extractGoalFromPreviousComment
             //function getNextWeight() {
@@ -635,48 +690,10 @@
             //}
 
 
-            const referenceWeightForGridRow = computed(() => {
-                // This depends on the guide type:
-                // * For "1RM" guide type, this is the 1RM, and <grid-row> calculates
-                //    the guide weight as a percentage of this (e.g. 60% for 12-15 reps).
-                // * For the "WORK" guide type, the this is the weight used
-                //   for the work sets. (So work sets will be 100% of this).
-                if (currentExerciseGuide.value.weightType == "1RM") {
-                    return props.exercise.ref1RM;
-                }
-                else if (currentExerciseGuide.value.weightType == "WORK") {
-                    if (props.exercise.goal) {
-                        // New "goal" feature (work in progress)
-                        let xpos = props.exercise.goal.indexOf("x");
-                        let strWeight = (xpos == -1)
-                            ? props.exercise.goal.trim() // just weight
-                            : props.exercise.goal.substring(0, xpos).trim(); // weight and reps, remove reps
-                        return Number(strWeight); // grid-row `referenceWeight` prop is of type Number
-                    } else {
-                        // Old "enter work weight" box
-                        return roundedWorkWeight.value;
-                    }
-                }
-            });
+           
 
-            const goalWorkSetReps = computed(() => {
-                if (goalNumbers.value.length == 2)
-                    return goalNumbers.value[1];
-                else
-                    return 0;
-                //if (currentExerciseGuide.value.weightType == "WORK") {
-                //    if (props.exercise.goal) {
-                //        // New "goal" feature (work in progress)
-                //        let goalParts = props.exercise.goal.split("x")
-                //        if (goalParts.length >= 2) {
-                //            return Number(goalParts[1]);
-                //        }
-                //    }
-                //}
-                //return 0;
-            });
 
-            
+
 
             const guideParts = _useGuideParts(toRef(() => props.exercise.guideType));
 
@@ -785,6 +802,14 @@
                 return Object.fromEntries(filtered);
             });
 
+            const rirGuidance = computed(() => {
+                return _getRirGuidance(
+                    props.exercise.guideType,
+                    props.weekNumber,
+                    props.exercise.etag == "DL"
+                );
+            });
+
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
@@ -793,7 +818,8 @@
                 //goalNumbers, getNextWeight, 
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
                 // currently hidden // guessNext
-                tagListExceptHidden
+                tagListExceptHidden,
+                goalTargetRir, rirGuidance
             };
         }
     });

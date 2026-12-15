@@ -175,3 +175,11 @@ export type PrevTableRow = WorkoutRow | MissedWeeksRow;
 
 
 export type IncrementType = 10 | 15 | 'combo'; // used by <lbs-to-kg>
+
+
+
+export interface RirGuidance {
+    targetRir: number | string; // e.g. 3, 2, or "1-2"
+    message: string;            // e.g. "Week 1: Aim for ~3 RIR (leave 3 reps in reserve)"
+    isDeload?: boolean;
+}

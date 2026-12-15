@@ -1,5 +1,5 @@
 import { computed, Ref } from "vue";
-import { Guide } from "./types/app";
+import { Guide, RirGuidance } from "./types/app";
 
 export function _getGuides(): Guide[] {
     var guides = [] as Guide[];
@@ -33,6 +33,22 @@ export function _getGuides(): Guide[] {
     // possible todo: add Linear
     // END Apr 2025
 
+
+    // RIR guides - December 2026
+    //   A: Heavy free-weight compounds
+    //   B: Supported compounds
+    //   C: Isolation
+    function addRirGuides(namePrefix: string, cat: "LOW"|"MEDIUM"|"HIGH") {
+        guides.push({ name: namePrefix + " A", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+        guides.push({ name: namePrefix + " B", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+        guides.push({ name: namePrefix + " C", category: cat, weightType: "WORK", warmUp: [0.67], workSets: [1,1,1] });
+    }
+    addRirGuides("RIR 6-10", "LOW");
+    addRirGuides("RIR 8-12", "MEDIUM");
+    addRirGuides("RIR 8-15", "MEDIUM");
+    addRirGuides("RIR 10-15", "HIGH");
+    addRirGuides("RIR 12-20", "HIGH");
+    // END RIR guides
 
     return guides;
 }
@@ -75,3 +91,53 @@ export function _useGuideParts(guideType: Ref<string>) {
         }
     });
 }
+
+
+
+
+
+export function _getRirGuidance(guideName: string, weekNumber?: number, isDeloadFlag: boolean = false): RirGuidance | null {
+    if (!guideName || (!weekNumber && !isDeloadFlag)) {
+        return null;
+    }
+
+    if (weekNumber !== undefined && (weekNumber < 1 || weekNumber > 8)) {
+        return null;
+    }
+
+    // Guide name must end in A, B or C (case-insensitive)
+    const category = guideName.trim().slice(-1).toUpperCase();
+
+    const schemes/*: Record<string, (number | string)[]>*/ = {
+        A: [4, "3-4", 3, 3, "2-3", "2-3", 2, "5+"],
+        B: [4, 3, 3, "2-3", 2, 2, "1-2", "5+"],
+        C: [4, 3, "2-3", 2, 2, "1-2", "0-1", "5+"]
+    };
+
+    const labels/*: Record<string, string>*/ = {
+        A: "Heavy free-weight compounds",
+        B: "Supported compounds",
+        C: "Isolation"
+    };
+
+    const rirScheme = schemes[category];
+    if (!rirScheme) return null;
+
+    const isDeload = isDeloadFlag || weekNumber === 8;
+    const targetRir = isDeload ? "5+" : rirScheme[(weekNumber ?? 1) - 1];
+
+    const rirText = typeof targetRir === "number"
+        ? `${targetRir}`
+        : targetRir.replace("-", "–");
+
+    const weekLabel = weekNumber ? `Week ${weekNumber}` : "Deload";
+
+    return {
+        targetRir,
+        message: isDeload
+            ? `${weekLabel} (Deload): Aim for 5+ RIR`
+            : `${weekLabel} (${labels[category]}): Aim for ${rirText} RIR`,
+        ...(isDeload && { isDeload: true })
+    };
+}
+

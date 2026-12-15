@@ -89,6 +89,12 @@ export function _applyPreset(preset: Preset, weekNumber: number, guides: Guide[]
         guideName = guideName.replace(/^W/, "Wave ");
         guideName = guideName.replace(/^L/, "Linear "); // not currently used but might be in future
         
+        // Handle RIR guides
+        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
+            // e.g. change "R8-12A" to "RIR 8-12 A"
+            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
+        }
+
         // isDeload?
         let isDeload = false;
         let previous = getPrevious_IfWasRecent(recentWorkouts, preset.name);
