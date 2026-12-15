@@ -168,6 +168,8 @@
         </tbody>
     </table>
 
+<button @click="maxColumnsToShow++"" :disabled="!moreAvailable">Show more</button>
+<button @click="maxColumnsToShow--"" :disabled="maxColumnsToShow <= 6">Show less</button>
 
 
 </div>
@@ -221,10 +223,14 @@ export default defineComponent({
         //     The reason for storing all values as opposed to just min/max
         //     is so that outlier values don't distort the colour-coding
 
+        const maxColumnsToShow = ref(6);
+        const moreAvailable = ref(false);
+
         const table = computed(() => {
             // MINMAX // maxValue = 0;
             // MINMAX // minValue = 999999;
             const allValues = [] as number[]; // Local array to collect values during this evaluation
+            moreAvailable.value = false;
 
             function getHeadline(exerciseIdx: number): WeekTableCell {
                 let exercise = props.recentWorkouts[exerciseIdx];
@@ -291,7 +297,7 @@ export default defineComponent({
             props.recentWorkouts.forEach(function (exercise, exerciseIdx) {
                 if (exercise.name == "DELETE") return;
                 if (exercise.name != props.currentExerciseName) return;
-                if (exerciseIdx > 1000) return; // stop condition #1: over 1000 exercises scanned
+               // if (exerciseIdx > 1000) return; // stop condition #1: over 1000 exercises scanned
 
                 let { weekNumber } = _getWeekNumber(exercise.blockStart, exercise.date);
                 if (weekNumber) {
@@ -299,7 +305,8 @@ export default defineComponent({
                         // idea // if (oneYearAgo.isAfter(exercise.blockStart)) { // stop condition idea: next block is over a year ago
                         // idea //     return;
                         // idea // }
-                        if (columnHeadings.length == 6) {
+                        if (columnHeadings.length == maxColumnsToShow.value) {
+                            moreAvailable.value = true;
                             return; // stop condition #2: don't add more than 6 columns to the table
                         }
                         columnHeadings.push(exercise.blockStart); // add new column
@@ -437,7 +444,8 @@ export default defineComponent({
         }
 
         return { valueToDisplay, colourCoding, table, getHeatmapStyle,
-            showTooltip, hideTooltip, formatValue };
+            showTooltip, hideTooltip, formatValue, 
+            maxColumnsToShow, moreAvailable };
     }
 });
 </script>
