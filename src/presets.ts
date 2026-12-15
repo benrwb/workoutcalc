@@ -6,22 +6,27 @@ import * as moment from "moment";
 
 /**
  * Parses the raw exercise number field into the base identifier, optional warm-up sets, and optional work sets.
- * Handles formats such as "1A", "1A:5", "1A^3", "1A:5^3", or "1A : 5 ^ 3".
+ * Uses '/' as separator:
+ *   - "1A 3/"  -> warmupSets = 3, workSets = undefined
+ *   - "1A /2"  -> warmupSets = undefined, workSets = 2
+ *   - "1A 3/2" -> warmupSets = 3, workSets = 2
+ *   - "1A"     -> warmupSets = undefined, workSets = undefined
  */
 function parseExerciseNumber(rawField: string): [string, number | undefined, number | undefined] {
     const trimmed = rawField.trim();
-    const match = trimmed.match(/^([^\^:]+)(?:\s*:\s*(\d+))?(?:\s*\^\s*(\d+))?$/);
+    const match = trimmed.match(/^(.*?)(?:\s+(\d*)\/(\d*))?$/);
 
-    if (!match) {
+    if (!match || !trimmed.includes("/")) {
         return [trimmed, undefined, undefined];
     }
 
-    const exerciseNumber = match[1].trim();
+    const exerciseNumber = (match[1] || "").trim();
     const warmupSets = match[2] ? parseInt(match[2], 10) : undefined;
     const workSets = match[3] ? parseInt(match[3], 10) : undefined;
 
     return [exerciseNumber, warmupSets, workSets];
 }
+
 
 
 // Note that at the moment, presets must be created 
