@@ -326,7 +326,7 @@ export default defineComponent({
                     + "\t" + "\"" + _generateExerciseText(summary.exercise) + "\""
                     + "\t" + (summary.totalVolume / 1000) // /1000 to convert kg to tonne
                     + "\t" + summary.headlineWeight + " x " + summary.headlineReps
-                    + "\t" + (summary.exercise.guideType ? "Guide: " + summary.exercise.guideType + (summary.exercise.guideType.includes("-") ? " reps" : "") : "");
+                    + "\t" + (summary.exercise.guideType ? "Guide: " + summary.exercise.guideType : "");
             }
             else {
                 // copy the whole workout to the clipboard

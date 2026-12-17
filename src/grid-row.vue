@@ -110,11 +110,15 @@
             class="border"
             :style="{ 'background-color': set.type == 'WU' || !guideParts.hasProgression ? '#eee' : set.rir == -1 ? 'red' : '' }">
             <template v-if="!readOnly">
-                <select class="rir-select" 
+                <select class="rir-select"
                         :class="{ 'placeholder-shown': set.rir === undefined || set.rir === null }"
-                        v-model="set.rir">
+                        v-model="set.rir"
+                        @change="onRirChange">
                     <option :value="undefined" disabled hidden>
                         {{ set.type == 'WK' ? goalTargetRir : '' }}
+                    </option>
+                    <option v-if="set.rir !== undefined && set.rir !== null" value="CLEAR">
+                        —&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Clear
                     </option>
                     <option v-bind:value="-1">-1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Failed to meet goal</option>
                     <option v-bind:value="0">&nbsp;0&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Couldn't do any more (AMRAP)</option>
@@ -230,18 +234,21 @@ export default defineComponent({
         });
 
         const guideParts = _useGuideParts(toRef(() => props.exercise.guideType));
-
+        
         const guideRepsPlaceholder = computed(() => {
             if (props.set.type == "WK") { // Work set
                 if (props.exercise.etag == "DL") {
                     return guideParts.value.guideLowReps; // Deload week - bottom of rep range
-                } else {
-                    return props.goalWorkSetReps || ""; // Normal week - use goal reps
+                } else if (props.goalWorkSetReps) {
+                    return props.goalWorkSetReps; // Normal week - use explicit rep goal if set
+                } else if (guideParts.value.guideLowReps && guideParts.value.guideHighReps) {
+                    return `${guideParts.value.guideLowReps}-${guideParts.value.guideHighReps}`; // Fallback to guide rep range (e.g. "8-12")
                 }
+                return "";
             }
             else if (props.set.type == "WU" // Warm-up set
-                  && props.set.weight
-                  && props.goalWorkSetWeight) {
+                && props.set.weight
+                && props.goalWorkSetWeight) {
                 // OLD // return Math.round((1 - (guideWeightPlaceholder.value / props.goalWorkSetWeight)) * 19); // see "OneDrive\Fitness\Warm up calculations.xlsx"
                 return Math.round((1 - (props.set.weight / props.goalWorkSetWeight)) * 19); // see "OneDrive\Fitness\Warm up calculations.xlsx"
             }
@@ -467,12 +474,21 @@ export default defineComponent({
             }
         }
 
+        function onRirChange() {
+            // reset to blank (undefined) when "clear" is chosen
+            if (props.set.rir === "CLEAR") {
+                props.set.rir = undefined;
+            }
+        }
+
+
         return { 
             oneRepMaxTooltip, oneRepMaxPercentage, formattedOneRepMaxPercentage,
             guideWeightPlaceholder, guideRepsPlaceholder, 
             guideParts, potentialSetNumber, formatTime,
             formattedSet1RM, formattedVolume,
-            setTypeChanged, repsWithinGuide, repsExceedGuide
+            setTypeChanged, repsWithinGuide, repsExceedGuide,
+            onRirChange
         };
     }
 });

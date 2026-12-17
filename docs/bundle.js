@@ -788,11 +788,15 @@ app.component('grid-row', {
 +"            class=\"border\"\n"
 +"            :style=\"{ 'background-color': set.type == 'WU' || !guideParts.hasProgression ? '#eee' : set.rir == -1 ? 'red' : '' }\">\n"
 +"            <template v-if=\"!readOnly\">\n"
-+"                <select class=\"rir-select\" \n"
++"                <select class=\"rir-select\"\n"
 +"                        :class=\"{ 'placeholder-shown': set.rir === undefined || set.rir === null }\"\n"
-+"                        v-model=\"set.rir\">\n"
++"                        v-model=\"set.rir\"\n"
++"                        @change=\"onRirChange\">\n"
 +"                    <option :value=\"undefined\" disabled hidden>\n"
 +"                        {{ set.type == 'WK' ? goalTargetRir : '' }}\n"
++"                    </option>\n"
++"                    <option v-if=\"set.rir !== undefined && set.rir !== null\" value=\"CLEAR\">\n"
++"                        —&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Clear\n"
 +"                    </option>\n"
 +"                    <option v-bind:value=\"-1\">-1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Failed to meet goal</option>\n"
 +"                    <option v-bind:value=\"0\">&nbsp;0&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Couldn't do any more (AMRAP)</option>\n"
@@ -887,13 +891,16 @@ app.component('grid-row', {
             if (props.set.type == "WK") { // Work set
                 if (props.exercise.etag == "DL") {
                     return guideParts.value.guideLowReps; // Deload week - bottom of rep range
-                } else {
-                    return props.goalWorkSetReps || ""; // Normal week - use goal reps
+                } else if (props.goalWorkSetReps) {
+                    return props.goalWorkSetReps; // Normal week - use explicit rep goal if set
+                } else if (guideParts.value.guideLowReps && guideParts.value.guideHighReps) {
+                    return `${guideParts.value.guideLowReps}-${guideParts.value.guideHighReps}`; // Fallback to guide rep range (e.g. "8-12")
                 }
+                return "";
             }
             else if (props.set.type == "WU" // Warm-up set
-                  && props.set.weight
-                  && props.goalWorkSetWeight) {
+                && props.set.weight
+                && props.goalWorkSetWeight) {
                 return Math.round((1 - (props.set.weight / props.goalWorkSetWeight)) * 19); // see "OneDrive\Fitness\Warm up calculations.xlsx"
             }
         });
@@ -952,12 +959,18 @@ app.component('grid-row', {
                 context.emit("deleteSet", props.setIdx);
             }
         }
+        function onRirChange() {
+            if (props.set.rir === "CLEAR") {
+                props.set.rir = undefined;
+            }
+        }
         return { 
             oneRepMaxTooltip, oneRepMaxPercentage, formattedOneRepMaxPercentage,
             guideWeightPlaceholder, guideRepsPlaceholder, 
             guideParts, potentialSetNumber, formatTime,
             formattedSet1RM, formattedVolume,
-            setTypeChanged, repsWithinGuide, repsExceedGuide
+            setTypeChanged, repsWithinGuide, repsExceedGuide,
+            onRirChange
         };
     }
 });
@@ -2027,7 +2040,7 @@ app.component('recent-workouts-panel', {
                     + "\t" + "\"" + _generateExerciseText(summary.exercise) + "\""
                     + "\t" + (summary.totalVolume / 1000) // /1000 to convert kg to tonne
                     + "\t" + summary.headlineWeight + " x " + summary.headlineReps
-                    + "\t" + (summary.exercise.guideType ? "Guide: " + summary.exercise.guideType + (summary.exercise.guideType.includes("-") ? " reps" : "") : "");
+                    + "\t" + (summary.exercise.guideType ? "Guide: " + summary.exercise.guideType : "");
             }
             else {
                 let exercisesOnSameDate = recentWorkoutSummaries.value
