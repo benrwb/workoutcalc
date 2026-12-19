@@ -183,3 +183,11 @@ export interface RirGuidance {
     message: string;            // e.g. "Week 1: Aim for ~3 RIR (leave 3 reps in reserve)"
     isDeload?: boolean;
 }
+
+export interface RirScheduleRow {
+    weekNumber: number;
+    weekStartDate: string; // e.g. "14 Dec"
+    targetRir: string;
+    isDeload: boolean;
+    isCurrent: boolean;
+}

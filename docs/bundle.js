@@ -1132,6 +1132,33 @@ function _getRirGuidance(guideName, weekNumber, isDeloadFlag) {
         ...(isDeload && { isDeload: true })
     };
 }
+function _getRirSchedule(guideName, currentWeek, blockStartDate) {
+    if (!guideName) return [];
+    const totalWeeks = Math.max(8, currentWeek);
+    const start = blockStartDate ? new Date(blockStartDate) : null;
+    const rows = [];
+    for (let week = 1; week <= totalWeeks; week++) {
+        const guidance = _getRirGuidance(guideName, week, false);
+        if (!guidance) continue;
+        let weekStartDate = "";
+        if (start && !isNaN(start.getTime())) {
+            const d = new Date(start);
+            d.setDate(start.getDate() + (week - 1) * 7);
+            weekStartDate = d.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short"
+            });
+        }
+        rows.push({
+            weekNumber: week,
+            weekStartDate,
+            targetRir: String(guidance.targetRir).replace("-", "–"),
+            isDeload: week === 8,
+            isCurrent: week === currentWeek
+        });
+    }
+    return rows;
+}
 
 /**
  * Machine stack lookup tables (lbs -> rounded kg)
@@ -2408,6 +2435,92 @@ app.component('relative-intensity', {
     }`;
                     document.head.appendChild(componentStyles);
                 }
+app.component('rir-schedule-table', {
+    template: "    <div v-if=\"rows.length\" class=\"rir-schedule-table\">\n"
++"        <div class=\"rir-schedule-heading\">{{ guideHeading }}</div>\n"
++"        <table>\n"
++"            <thead>\n"
++"                <tr>\n"
++"                    <th>Wk</th>\n"
++"                    <th v-if=\"hasDates\">Start</th>\n"
++"                    <th>RIR</th>\n"
++"                </tr>\n"
++"            </thead>\n"
++"            <tbody>\n"
++"                <tr v-for=\"row in rows\"\n"
++"                    :key=\"row.weekNumber\"\n"
++"                    :class=\"{\n"
++"                        'current-week': row.isCurrent,\n"
++"                        'deload-week': row.isDeload\n"
++"                    }\">\n"
++"                    <td>\n"
++"                        W{{ row.weekNumber }}\n"
++"                        <span v-if=\"row.isCurrent\" class=\"you-are-here\" title=\"Current week\">●</span>\n"
++"                    </td>\n"
++"                    <td v-if=\"hasDates\">{{ row.weekStartDate }}</td>\n"
++"                    <td>{{ row.targetRir }}</td>\n"
++"                </tr>\n"
++"            </tbody>\n"
++"        </table>\n"
++"    </div>\n",
+    props: {
+        guideName: { type: String, default: "" },
+        currentWeek: { type: Number, default: null },
+        blockStartDate: { type: String, default: "" }
+    },
+    setup(props) {
+        const guideHeading = computed(() =>
+            props.guideName.replace(/^RIR\s+/i, "").trim()
+        );
+        const rows = computed(() => {
+            if (!props.guideName || !props.guideName.toUpperCase().startsWith("RIR ")) {
+                return [];
+            }
+            return _getRirSchedule(
+                props.guideName,
+                props.currentWeek ?? 1,
+                props.blockStartDate
+            );
+        });
+        const hasDates = computed(() => rows.value.some(r => Boolean(r.weekStartDate)));
+        return { guideHeading, rows, hasDates };
+    }
+});
+                {   // this is wrapped in a block because there might be more than 
+                    // one component with styles, in which case we will have 
+                    // multiple 'componentStyles' variables and don't want them to clash!
+                    const componentStyles = document.createElement('style');
+                    componentStyles.textContent = `.rir-schedule-table {
+    text-align: left;
+}
+.rir-schedule-heading {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.rir-schedule-table table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: smaller;
+}
+.rir-schedule-table th,
+.rir-schedule-table td {
+    border-bottom: 1px solid #e5e5e5;
+    padding: 2px 6px;
+}
+.rir-schedule-table tr.current-week {
+    background-color: #e8f4fd;
+    font-weight: 600;
+}
+.rir-schedule-table tr.deload-week:not(.current-week) {
+    color: #666;
+    font-style: italic;
+}
+.you-are-here {
+    color: #1976d2;
+    margin-left: 2px;
+}`;
+                    document.head.appendChild(componentStyles);
+                }
 app.component('rm-calc-2d', {
     template: "    Calculate one rep max from weight\n"
 +"    <div style=\"font-style: italic; font-size: 87%; color: silver\">Compare 1RM for different weights/reps</div>\n"
@@ -3648,11 +3761,28 @@ app.component('workout-calc', {
 +"            </div><!-- /showSettings -->\n"
 +"            \n"
 +"            \n"
-+"            <label class=\"hide-on-mobile\"\n"
-+"                   style=\"float: right\">\n"
-+"                <input type=\"checkbox\" v-model=\"showTables\" />\n"
-+"                Show tables\n"
-+"            </label>\n"
++"            <div v-if=\"currentExercise?.guideType?.includes('RIR')\"\n"
++"                 class=\"hide-on-mobile\" style=\"text-align: right\"\n"
++"                 :style=\"{ 'margin-bottom': showRirSchedule ? '-10px' : '10px' }\">\n"
++"                <label>\n"
++"                    <input type=\"checkbox\" v-model=\"showRirSchedule\" />\n"
++"                    Show RIR schedule\n"
++"                </label>\n"
++"            </div>\n"
++"\n"
++"            <div v-if=\"showRirSchedule && currentExercise\" style=\"clear: both\">\n"
++"                <rir-schedule-table :guide-name=\"currentExercise.guideType\"\n"
++"                                    :current-week=\"wk.weekNumber\"\n"
++"                                    :block-start-date=\"blockStartDate\" />\n"
++"                <br />\n"
++"            </div>\n"
++"\n"
++"            <div class=\"hide-on-mobile\" style=\"text-align: right\">\n"
++"                <label>\n"
++"                    <input type=\"checkbox\" v-model=\"showTables\" />\n"
++"                    Show tables\n"
++"                </label>\n"
++"            </div>\n"
 +"\n"
 +"            <div v-show=\"showTables\">\n"
 +"                <div style=\"float: left\">{{ currentExercise.name }}</div>\n"
@@ -3668,7 +3798,7 @@ app.component('workout-calc', {
 +"                <week-table-2 :recent-workouts=\"recentWorkouts\"\n"
 +"                              :current-workout=\"exercises\"\n"
 +"                              :workout-date=\"workoutDate\" />\n"
-+"            </div><!-- /showTables -->\n"
++"            </div><!-- /showTables -->            \n"
 +"        </div>\n"
 +"\n"
 +"        <div class=\"middle-div\">\n"
@@ -3899,6 +4029,7 @@ app.component('workout-calc', {
             showCalculator: false,
             showCalculator2: false,
             showTables: isDesktop,
+            showRirSchedule: false,
             showSettings: isDesktop,
             savedScrollPosition: 0, // used when switching to the "workout" tab on mobile
             blockStartDate: "", // will be updated by dropboxSyncComplete()
@@ -4023,6 +4154,7 @@ app.component('workout-calc', {
             this.showPreviousTable = tab == 2;
             this.showCalculator = tab == 3;
             this.showTables = tab == 4;
+            this.showRirSchedule = tab == 5;
             this.showSettings = tab == 5;
             nextTick(() => { 
                 if (scrollPanel) {

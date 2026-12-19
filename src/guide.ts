@@ -1,5 +1,5 @@
 import { computed, Ref } from "vue";
-import { Guide, RirGuidance } from "./types/app";
+import { Guide, RirGuidance, RirScheduleRow } from "./types/app";
 
 export function _getGuides(): Guide[] {
     var guides = [] as Guide[];
@@ -141,3 +141,37 @@ export function _getRirGuidance(guideName: string, weekNumber?: number, isDeload
     };
 }
 
+
+
+export function _getRirSchedule(guideName: string, currentWeek: number, blockStartDate?: string | Date): RirScheduleRow[] {
+    if (!guideName) return [];
+
+    const totalWeeks = Math.max(8, currentWeek);
+    const start = blockStartDate ? new Date(blockStartDate) : null;
+    const rows = [] as RirScheduleRow[];
+
+    for (let week = 1; week <= totalWeeks; week++) {
+        const guidance = _getRirGuidance(guideName, week, false);
+        if (!guidance) continue;
+
+        let weekStartDate = "";
+        if (start && !isNaN(start.getTime())) {
+            const d = new Date(start);
+            d.setDate(start.getDate() + (week - 1) * 7);
+            weekStartDate = d.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short"
+            });
+        }
+
+        rows.push({
+            weekNumber: week,
+            weekStartDate,
+            targetRir: String(guidance.targetRir).replace("-", "–"),
+            isDeload: week === 8,
+            isCurrent: week === currentWeek
+        });
+    }
+
+    return rows;
+}

@@ -162,11 +162,28 @@
             </div><!-- /showSettings -->
             
             
-            <label class="hide-on-mobile"
-                   style="float: right">
-                <input type="checkbox" v-model="showTables" />
-                Show tables
-            </label>
+            <div v-if="currentExercise?.guideType?.includes('RIR')"
+                 class="hide-on-mobile" style="text-align: right"
+                 :style="{ 'margin-bottom': showRirSchedule ? '-10px' : '10px' }">
+                <label>
+                    <input type="checkbox" v-model="showRirSchedule" />
+                    Show RIR schedule
+                </label>
+            </div>
+
+            <div v-if="showRirSchedule && currentExercise" style="clear: both">
+                <rir-schedule-table :guide-name="currentExercise.guideType"
+                                    :current-week="wk.weekNumber"
+                                    :block-start-date="blockStartDate" />
+                <br />
+            </div>
+
+            <div class="hide-on-mobile" style="text-align: right">
+                <label>
+                    <input type="checkbox" v-model="showTables" />
+                    Show tables
+                </label>
+            </div>
 
             <div v-show="showTables">
                 <div style="float: left">{{ currentExercise.name }}</div>
@@ -182,7 +199,7 @@
                 <week-table-2 :recent-workouts="recentWorkouts"
                               :current-workout="exercises"
                               :workout-date="workoutDate" />
-            </div><!-- /showTables -->
+            </div><!-- /showTables -->            
         </div>
 
         <div class="middle-div">
@@ -448,6 +465,7 @@ export default defineComponent({
             showCalculator: false,
             showCalculator2: false,
             showTables: isDesktop,
+            showRirSchedule: false,
             showSettings: isDesktop,
             savedScrollPosition: 0, // used when switching to the "workout" tab on mobile
 
@@ -613,6 +631,7 @@ export default defineComponent({
             this.showPreviousTable = tab == 2;
             this.showCalculator = tab == 3;
             this.showTables = tab == 4;
+            this.showRirSchedule = tab == 5;
             this.showSettings = tab == 5;
 
             // 4. Update scroll position of the PANEL after Vue updates the DOM
