@@ -2469,9 +2469,16 @@ app.component('rir-schedule-table', {
         blockStartDate: { type: String, default: "" }
     },
     setup(props) {
-        const guideHeading = computed(() =>
-            props.guideName
-        );
+        const guideHeading = computed(() => {
+            if (props.guideName == null) return "";
+            const guideWords = props.guideName.split(" ");
+            if (guideWords.includes("RIR")) {
+                if (guideWords.includes("A")) return "RIR A";
+                if (guideWords.includes("B")) return "RIR B";
+                if (guideWords.includes("C")) return "RIR C";
+            }
+            return props.guideName; // unrecognised guide format, return unchanged
+        });
         const rows = computed(() => {
             if (!props.guideName || !props.guideName.toUpperCase().startsWith("RIR ")) {
                 return [];

@@ -72,10 +72,17 @@ export default defineComponent({
         blockStartDate: { type: String, default: "" }
     },
     setup(props) {
-        const guideHeading = computed(() =>
-            props.guideName
-            //props.guideName.replace(/^RIR\s+/i, "").trim()
-        );
+        const guideHeading = computed(() => {
+            if (props.guideName == null) return "";
+            const guideWords = props.guideName.split(" ");
+            if (guideWords.includes("RIR")) {
+                // remove rep range, e.g. "RIR 8-15 B" -> "RIR B"
+                if (guideWords.includes("A")) return "RIR A";
+                if (guideWords.includes("B")) return "RIR B";
+                if (guideWords.includes("C")) return "RIR C";
+            }
+            return props.guideName; // unrecognised guide format, return unchanged
+        });
 
         const rows = computed(() => {
             if (!props.guideName || !props.guideName.toUpperCase().startsWith("RIR ")) {
