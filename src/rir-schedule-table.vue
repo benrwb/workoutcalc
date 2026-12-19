@@ -5,11 +5,11 @@
 .rir-schedule-heading {
     font-weight: 600;
     margin-bottom: 4px;
+    font-size: 115%;
 }
 .rir-schedule-table table {
     border-collapse: collapse;
     width: 100%;
-    font-size: smaller;
 }
 .rir-schedule-table th,
 .rir-schedule-table td {
@@ -73,7 +73,8 @@ export default defineComponent({
     },
     setup(props) {
         const guideHeading = computed(() =>
-            props.guideName.replace(/^RIR\s+/i, "").trim()
+            props.guideName
+            //props.guideName.replace(/^RIR\s+/i, "").trim()
         );
 
         const rows = computed(() => {
