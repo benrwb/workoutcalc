@@ -196,14 +196,9 @@ app.component('exercise-container', {
 +"                    <span v-if=\"currentExerciseGuide.weightType == 'WORK' && exercise.ref1RM\"\n"
 +"                        style=\"color: pink\"> 1RM = {{ exercise.ref1RM.toFixed(1) }}</span>\n"
 +"                </span>\n"
-+"\n"
++"                \n"
++"                <!-- Goal -->\n"
 +"                <label style=\"margin-left: 11px\">Goal:&nbsp;</label>\n"
-+"\n"
-+"                <!-- Note that `goal` is saved into `exercise`, \n"
-+"                    which means that it will persist between page reloads.\n"
-+"                    (because of workout-calc/saveCurrentWorkoutToLocalStorage)\n"
-+"                    It *won't* however be saved to workouts.json,\n"
-+"                    because it's not listed in workout-calc/saveCurrentWorkoutToHistory() -->\n"
 +"                <input type=\"text\" class=\"goal-input\" v-model=\"exercise.goal\" />\n"
 +"            </div>\n"
 +"        </div><!-- /headerHighlightClass -->\n"
@@ -212,6 +207,10 @@ app.component('exercise-container', {
 +"            class=\"lastweekscomment-container\">\n"
 +"            <span class=\"lastweekscomment-label\">🎯 RIR guide:</span>\n"
 +"            <div class=\"lastweekscomment tip\">{{ rirGuidance.message }}</div>\n"
++"            <button v-if=\"!/\\brir\\b/i.test(exercise.goal || '')\"\n"
++"                    @click=\"addRirToGoal\"\n"
++"                    class=\"add-rir-to-goal-button\"\n"
++"                    type=\"button\">Add to goal</button>\n"
 +"        </div>\n"
 +"\n"
 +"        <div v-if=\"exercise.preset?.tip\"\n"
@@ -384,7 +383,7 @@ app.component('exercise-container', {
                         rir: "" 
                     };
                 }
-                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?)\s*RIR\b/i);
+                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?\+?)\s*RIR\b/i);
                 if (rirMatch) {
                     const weightVal = parseFloat(rirMatch[1].trim());
                     return {
@@ -565,6 +564,14 @@ app.component('exercise-container', {
                     props.exercise.etag == "DL"
                 );
             });
+           function addRirToGoal() {
+                const targetRir = rirGuidance.value?.targetRir;
+                if (targetRir == null || targetRir === "") return;
+                const rirText = `@ ${targetRir} RIR`;
+                const current = (props.exercise.goal || "").trim();
+                if (/\bRIR\b/i.test(current)) return;
+                props.exercise.goal = current ? `${current} ${rirText}` : rirText;
+            }
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
@@ -572,7 +579,7 @@ app.component('exercise-container', {
                 showNotes, referenceWeightForGridRow, /*showRI*/ 
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
                 tagListExceptHidden,
-                goalTargetRir, rirGuidance
+                goalTargetRir, rirGuidance, addRirToGoal
             };
         }
     });
@@ -705,7 +712,17 @@ app.component('exercise-container', {
         background-color: #eee; /* to make the background of a selected exercise
                                      gray instead of white (for exercises without a guide) */
     }
-`;
+
+    .add-rir-to-goal-button {
+        vertical-align: top;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        margin-left: 2px;
+        border-radius: 4px;
+        border-width: 1px;
+        background-color: white;
+        font-size: 12px;
+    }`;
                     document.head.appendChild(componentStyles);
                 }
 const globalState = reactive({

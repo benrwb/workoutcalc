@@ -125,6 +125,16 @@
                                      gray instead of white (for exercises without a guide) */
     }
 
+    .add-rir-to-goal-button {
+        vertical-align: top;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        margin-left: 2px;
+        border-radius: 4px;
+        border-width: 1px;
+        background-color: white;
+        font-size: 12px;
+    }
 </style>
 
 <template>
@@ -193,14 +203,9 @@
                     <span v-if="currentExerciseGuide.weightType == 'WORK' && exercise.ref1RM"
                         style="color: pink"> 1RM = {{ exercise.ref1RM.toFixed(1) }}</span>
                 </span>
-
+                
+                <!-- Goal -->
                 <label style="margin-left: 11px">Goal:&nbsp;</label>
-
-                <!-- Note that `goal` is saved into `exercise`, 
-                    which means that it will persist between page reloads.
-                    (because of workout-calc/saveCurrentWorkoutToLocalStorage)
-                    It *won't* however be saved to workouts.json,
-                    because it's not listed in workout-calc/saveCurrentWorkoutToHistory() -->
                 <input type="text" class="goal-input" v-model="exercise.goal" />
             </div>
         </div><!-- /headerHighlightClass -->
@@ -209,6 +214,10 @@
             class="lastweekscomment-container">
             <span class="lastweekscomment-label">🎯 RIR guide:</span>
             <div class="lastweekscomment tip">{{ rirGuidance.message }}</div>
+            <button v-if="!/\brir\b/i.test(exercise.goal || '')"
+                    @click="addRirToGoal"
+                    class="add-rir-to-goal-button"
+                    type="button">Add to goal</button>
         </div>
 
         <div v-if="exercise.preset?.tip"
@@ -407,7 +416,7 @@
                 }
 
                 // Check for RIR goal first, e.g. "30 @ 3 RIR" or "30 @ 2-3 RIR"
-                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?)\s*RIR\b/i);
+                const rirMatch = raw.match(/^(.*?)\s*@\s*(\d+(?:\s*[-–]\s*\d+)?\+?)\s*RIR\b/i);
                 if (rirMatch) {
                     const weightVal = parseFloat(rirMatch[1].trim());
                     return {
@@ -810,6 +819,18 @@
                 );
             });
 
+           function addRirToGoal() {
+                const targetRir = rirGuidance.value?.targetRir;
+                if (targetRir == null || targetRir === "") return;
+
+                const rirText = `@ ${targetRir} RIR`;
+                const current = (props.exercise.goal || "").trim();
+
+                if (/\bRIR\b/i.test(current)) return;
+
+                props.exercise.goal = current ? `${current} ${rirText}` : rirText;
+            }
+            
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
@@ -819,7 +840,7 @@
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
                 // currently hidden // guessNext
                 tagListExceptHidden,
-                goalTargetRir, rirGuidance
+                goalTargetRir, rirGuidance, addRirToGoal
             };
         }
     });
