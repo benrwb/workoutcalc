@@ -2798,7 +2798,9 @@ app.component('rm-table', {
                     document.head.appendChild(componentStyles);
                 }
 function _calculateOneRepMax(weight, reps, formula, repsInReserve) {
-    if (repsInReserve && globalState.includeRirInEst1RM)
+    if (globalState.includeRirInEst1RM 
+        && repsInReserve != null 
+        && repsInReserve > 0) // don't count negative rir (e.g. -1)
         reps += repsInReserve; // added Jan'25
     if (!weight || !reps) return -1; // no data
     if (weight == 1) return -1; // `1` is a special value reserved for bodyweight exercises, so 1RM is N/A

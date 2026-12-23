@@ -4,7 +4,9 @@ import * as moment from "moment"
 import { MACHINE_LOOKUP, getNextWeight  } from './gym';
 
 export function _calculateOneRepMax(weight: number, reps: number, formula: string, repsInReserve?: number) {
-    if (repsInReserve && globalState.includeRirInEst1RM)
+    if (globalState.includeRirInEst1RM 
+        && repsInReserve != null 
+        && repsInReserve > 0) // don't count negative rir (e.g. -1)
         reps += repsInReserve; // added Jan'25
 
     // This function is used by "grid-row" and "rm-table" components.
