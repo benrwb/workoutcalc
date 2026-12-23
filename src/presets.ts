@@ -1,8 +1,8 @@
 
-import { Preset, Exercise, GuideWeek, Guide, RecentWorkout, PresetExercise, Set } from "./types/app";
+import { Preset, Exercise, GuideWeek, Guide, RecentWorkout, PresetExercise, Set, RirGuidance } from "./types/app";
 import { _newExercise, _newSets } from './supportFunctions';
 import * as moment from "moment";
-
+import { _getRirGuidance } from "./guide";
 
 /**
  * Parses the raw exercise number field into the base identifier, optional warm-up sets, and optional work sets.
@@ -89,17 +89,20 @@ export function _applyPreset(preset: Preset, weekNumber: number, guides: Guide[]
         guideName = guideName.replace(/^W/, "Wave ");
         guideName = guideName.replace(/^L/, "Linear "); // not currently used but might be in future
         
-        // Handle RIR guides
-        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
-            // e.g. change "R8-12A" to "RIR 8-12 A"
-            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
-        }
-
         // isDeload?
         let isDeload = false;
         let previous = getPrevious_IfWasRecent(recentWorkouts, preset.name);
         if (previous?.next?.includes("Deload") || previous?.etag == "DN") { // DN = Deload next week
             isDeload = true;
+        }
+
+        // Handle RIR guides
+        let goal = previous?.next || "";
+        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
+            // e.g. change "R8-12A" to "RIR 8-12 A"
+            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
+            const guidance = _getRirGuidance(guideName, weekNumber, isDeload);
+            goal = addRirToGoal(goal, guidance);
         }
 
         // Guide - used to determine number of sets (i.e. how many rows to create)
@@ -121,7 +124,7 @@ export function _applyPreset(preset: Preset, weekNumber: number, guides: Guide[]
             number: preset.number,
             name: preset.name,
             guideType: guideName,
-            goal: previous?.next || "",
+            goal: goal,
             ref1RM: 0,
             sets: [], // will be populated by `watch([guideType, etag])` in exercise-container (using `_newSetsFromGuide` below)
             comments: "",
@@ -131,6 +134,18 @@ export function _applyPreset(preset: Preset, weekNumber: number, guides: Guide[]
             preset: preset // so that <exercise-container> can access `preset.tip` and `preset.warmupSets`
         };
     });
+}
+
+function addRirToGoal(goal: string, rirGuidance: RirGuidance|null) {
+    const targetRir = rirGuidance?.targetRir;
+    if (targetRir == null || targetRir === "") return goal;
+
+    const rirText = `@ ${targetRir} RIR`;
+    const current = (goal|| "").trim();
+
+    if (/\bRIR\b/i.test(current)) return goal;
+
+    return current ? `${current} ${rirText}` : rirText;
 }
 
 

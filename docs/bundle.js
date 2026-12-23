@@ -207,10 +207,6 @@ app.component('exercise-container', {
 +"            class=\"lastweekscomment-container\">\n"
 +"            <span class=\"lastweekscomment-label\">🎯 RIR guide:</span>\n"
 +"            <div class=\"lastweekscomment tip\">{{ rirGuidance.message }}</div>\n"
-+"            <button v-if=\"!/\\brir\\b/i.test(exercise.goal || '')\"\n"
-+"                    @click=\"addRirToGoal\"\n"
-+"                    class=\"add-rir-to-goal-button\"\n"
-+"                    type=\"button\">Add to goal</button>\n"
 +"        </div>\n"
 +"\n"
 +"        <div v-if=\"exercise.preset?.tip\"\n"
@@ -268,7 +264,7 @@ app.component('exercise-container', {
 +"                        v-on:reps-entered=\"setRestTimeCurrentSet(setIdx + 1)\"\n"
 +"                        v-bind:goal-work-set-reps=\"goalWorkSetReps\"\n"
 +"                        v-bind:goal-work-set-weight=\"referenceWeightForGridRow\"\n"
-+"                        v-bind:goal-target-rir=\"goalTargetRir || rirGuidance?.targetRir?.toString() || ''\"\n"
++"                        v-bind:goal-target-rir=\"goalTargetRir || ''\"\n"
 +"                        @delete-set=\"deleteSet($event)\"\n"
 +"                        >\n"
 +"                   <!-- v-bind:reference-weight=\"referenceWeightForGridRow\" -->\n"
@@ -290,7 +286,7 @@ app.component('exercise-container', {
 +"                                <span style=\"font-size: 12.5px\">Next: </span>\n"
 +"                                <input type=\"text\" v-model=\"exercise.next\" \n"
 +"                                       class=\"next-box\" style=\"font-size: smaller\"\n"
-+"                                       placeholder=\"weight x reps or @ RIR\" />\n"
++"                                       placeholder=\"weight x reps\" />\n"
 +"                                <!-- <button v-if=\"!exercise.next\"\n"
 +"                                        @click=\"guessNext\">Guess</button> -->\n"
 +"                            </span>\n"
@@ -564,14 +560,6 @@ app.component('exercise-container', {
                     props.exercise.etag == "DL"
                 );
             });
-           function addRirToGoal() {
-                const targetRir = rirGuidance.value?.targetRir;
-                if (targetRir == null || targetRir === "") return;
-                const rirText = `@ ${targetRir} RIR`;
-                const current = (props.exercise.goal || "").trim();
-                if (/\bRIR\b/i.test(current)) return;
-                props.exercise.goal = current ? `${current} ${rirText}` : rirText;
-            }
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
@@ -579,7 +567,7 @@ app.component('exercise-container', {
                 showNotes, referenceWeightForGridRow, /*showRI*/ 
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
                 tagListExceptHidden,
-                goalTargetRir, rirGuidance, addRirToGoal
+                goalTargetRir, rirGuidance
             };
         }
     });
@@ -1493,20 +1481,23 @@ function _applyPreset(preset, weekNumber, guides, recentWorkouts) {
         guideName = guideName.replace(/^D/, "Double ");
         guideName = guideName.replace(/^W/, "Wave ");
         guideName = guideName.replace(/^L/, "Linear "); // not currently used but might be in future
-        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
-            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
-        }
         let isDeload = false;
         let previous = getPrevious_IfWasRecent(recentWorkouts, preset.name);
         if (previous?.next?.includes("Deload") || previous?.etag == "DN") { // DN = Deload next week
             isDeload = true;
+        }
+        let goal = previous?.next || "";
+        if (guideName.startsWith("R") && (guideName.endsWith("A") || guideName.endsWith("B") || guideName.endsWith("C"))) {
+            guideName = "RIR " + guideName.slice(1, -1) + " " + guideName.slice(-1);
+            const guidance = _getRirGuidance(guideName, weekNumber, isDeload);
+            goal = addRirToGoal(goal, guidance);
         }
         return {
             warmUp: undefined, // applies to first exercise of workout only
             number: preset.number,
             name: preset.name,
             guideType: guideName,
-            goal: previous?.next || "",
+            goal: goal,
             ref1RM: 0,
             sets: [], // will be populated by `watch([guideType, etag])` in exercise-container (using `_newSetsFromGuide` below)
             comments: "",
@@ -1515,6 +1506,14 @@ function _applyPreset(preset, weekNumber, guides, recentWorkouts) {
             preset: preset // so that <exercise-container> can access `preset.tip` and `preset.warmupSets`
         };
     });
+}
+function addRirToGoal(goal, rirGuidance) {
+    const targetRir = rirGuidance?.targetRir;
+    if (targetRir == null || targetRir === "") return goal;
+    const rirText = `@ ${targetRir} RIR`;
+    const current = (goal|| "").trim();
+    if (/\bRIR\b/i.test(current)) return goal;
+    return current ? `${current} ${rirText}` : rirText;
 }
 function _newSetsFromGuide(guide, exerciseNumber, exerciseName, isDeload, preset) {
     let sets;

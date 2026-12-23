@@ -214,10 +214,6 @@
             class="lastweekscomment-container">
             <span class="lastweekscomment-label">🎯 RIR guide:</span>
             <div class="lastweekscomment tip">{{ rirGuidance.message }}</div>
-            <button v-if="!/\brir\b/i.test(exercise.goal || '')"
-                    @click="addRirToGoal"
-                    class="add-rir-to-goal-button"
-                    type="button">Add to goal</button>
         </div>
 
         <div v-if="exercise.preset?.tip"
@@ -275,7 +271,7 @@
                         v-on:reps-entered="setRestTimeCurrentSet(setIdx + 1)"
                         v-bind:goal-work-set-reps="goalWorkSetReps"
                         v-bind:goal-work-set-weight="referenceWeightForGridRow"
-                        v-bind:goal-target-rir="goalTargetRir || rirGuidance?.targetRir?.toString() || ''"
+                        v-bind:goal-target-rir="goalTargetRir || ''"
                         @delete-set="deleteSet($event)"
                         >
                    <!-- v-bind:reference-weight="referenceWeightForGridRow" -->
@@ -297,7 +293,7 @@
                                 <span style="font-size: 12.5px">Next: </span>
                                 <input type="text" v-model="exercise.next" 
                                        class="next-box" style="font-size: smaller"
-                                       placeholder="weight x reps or @ RIR" />
+                                       placeholder="weight x reps" />
                                 <!-- <button v-if="!exercise.next"
                                         @click="guessNext">Guess</button> -->
                             </span>
@@ -818,19 +814,7 @@
                     props.exercise.etag == "DL"
                 );
             });
-
-           function addRirToGoal() {
-                const targetRir = rirGuidance.value?.targetRir;
-                if (targetRir == null || targetRir === "") return;
-
-                const rirText = `@ ${targetRir} RIR`;
-                const current = (props.exercise.goal || "").trim();
-
-                if (/\bRIR\b/i.test(current)) return;
-
-                props.exercise.goal = current ? `${current} ${rirText}` : rirText;
-            }
-            
+           
             return { 
                 previous, addSet, currentExerciseHeadline, currentExerciseGuide, 
                 enterWeightMessage, isDigit, totalVolume, divClicked, 
@@ -840,7 +824,7 @@
                 goalWorkSetReps, deleteSet, highlightClasses, guideParts,
                 // currently hidden // guessNext
                 tagListExceptHidden,
-                goalTargetRir, rirGuidance, addRirToGoal
+                goalTargetRir, rirGuidance
             };
         }
     });
